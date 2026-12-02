@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -52,6 +53,8 @@
 
         <activity android:name=".AppsActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".AddTodoActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".TodoListActivity" android:exported="false" />
 
         <!-- 画面のオン・オフを見張るサービス -->
         <service

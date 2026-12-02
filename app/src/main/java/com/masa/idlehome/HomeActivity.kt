@@ -5,12 +5,14 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -20,6 +22,7 @@ class HomeActivity : Activity() {
     private lateinit var header: TextView
     private lateinit var list: LinearLayout
     private lateinit var input: EditText
+    private lateinit var todoCard: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,7 +31,13 @@ class HomeActivity : Activity() {
 
         header = Ui.text(this, "", 14f, Ui.SUB)
         root.addView(header)
-        root.addView(Ui.text(this, "メモ", 26f, Ui.TEXT, true), Ui.mw(this, 8))
+
+        // 今やること（1つだけ）
+        todoCard = Ui.vbox(this, 12)
+        todoCard.setBackgroundColor(Ui.CARD)
+        root.addView(todoCard, Ui.mw(this, 8))
+
+        root.addView(Ui.text(this, "メモ", 22f, Ui.TEXT, true), Ui.mw(this, 12))
 
         input = EditText(this)
         input.hint = "思いついたことを書く"
@@ -102,7 +111,52 @@ class HomeActivity : Activity() {
         refresh()
     }
 
+    // 今やるtodoを1つだけ出す
+    private fun renderTodo() {
+        todoCard.removeAllViews()
+        val now = System.currentTimeMillis()
+        val t = Todos.next(this, now)
+        if (t == null) {
+            todoCard.addView(Ui.text(this, "今やること：なし", 14f, Ui.SUB))
+        } else {
+            val kind = if (t.kind == "want") "やりたい" else "やるべき"
+            val d = Todos.daysLeft(t.due, now)
+            val dueText = when {
+                d == null -> ""
+                d < 0 -> "・締め切りすぎ"
+                d == 0 -> "・今日まで"
+                else -> "・あと${d}日"
+            }
+            todoCard.addView(Ui.text(this, "今やること（$kind$dueText）", 12f, Ui.SUB))
+            todoCard.addView(Ui.text(this, t.text, 16f))
+            if (t.ifThen.isNotEmpty()) todoCard.addView(Ui.text(this, "もし " + t.ifThen, 13f, Ui.SUB), Ui.mw(this, 6))
+            val stepLabel = if (t.step.isNotEmpty()) "▶ 最初の一歩：" + t.step else "▶ 始める"
+            todoCard.addView(Ui.button(this, stepLabel) {
+                if (t.link.isNotEmpty()) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(t.link)))
+                    } catch (e: Exception) {
+                        Toast.makeText(this, "リンクを開けなかった", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }, Ui.mw(this, 6))
+            val row = LinearLayout(this)
+            row.addView(Ui.button(this, "終わった") { Todos.complete(this, t.id); renderTodo() },
+                LinearLayout.LayoutParams(0, Ui.WC, 1f))
+            row.addView(Ui.button(this, "あとで") { Todos.snooze(this, t.id); renderTodo() },
+                LinearLayout.LayoutParams(0, Ui.WC, 1f))
+            todoCard.addView(row)
+        }
+        val row2 = LinearLayout(this)
+        row2.addView(Ui.button(this, "＋ todo") { startActivity(Intent(this, AddTodoActivity::class.java)) },
+            LinearLayout.LayoutParams(0, Ui.WC, 1f))
+        row2.addView(Ui.button(this, "一覧") { startActivity(Intent(this, TodoListActivity::class.java)) },
+            LinearLayout.LayoutParams(0, Ui.WC, 1f))
+        todoCard.addView(row2)
+    }
+
     private fun refresh() {
+        renderTodo()
         val now = System.currentTimeMillis()
         val date = SimpleDateFormat("M月d日(E)", Locale.JAPAN).format(Date(now))
         val mode = if (Store.isNormal(this)) "普通モード中・" else ""

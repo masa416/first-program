@@ -1,0 +1,156 @@
+package com.masa.idlehome
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+// kind: "must"（やるべき：学校の課題・他人を巻き込むこと） / "want"（やりたい：自分しか関わらないこと）
+// future: 将来の自分に役立つ度合い "high" / "mid" / "low"
+// due: 締め切り "yyyy-MM-dd"（なければ ""）
+data class Todo(
+    var id: Long,
+    var text: String,
+    var kind: String = "must",
+    var future: String = "mid",
+    var due: String = "",
+    var minutes: Int = 0,
+    var step: String = "",
+    var ifThen: String = "",
+    var link: String = "",
+    var done: Boolean = false,
+    var snoozeUntil: Long = 0L
+)
+
+object Todos {
+    const val DEFAULT_MANABA = "https://cit.manaba.jp/ct/home"
+    private fun p(c: Context): SharedPreferences = c.getSharedPreferences("todos", Context.MODE_PRIVATE)
+
+    // ---- 保存と読み込み ----
+    private fun toJson(t: Todo): JSONObject {
+        val o = JSONObject()
+        o.put("id", t.id); o.put("text", t.text); o.put("kind", t.kind); o.put("future", t.future)
+        o.put("due", t.due); o.put("minutes", t.minutes); o.put("step", t.step); o.put("ifThen", t.ifThen)
+        o.put("link", t.link); o.put("done", t.done); o.put("snoozeUntil", t.snoozeUntil)
+        return o
+    }
+
+    private fun fromJson(o: JSONObject): Todo = Todo(
+        o.getLong("id"), o.optString("text", ""), o.optString("kind", "must"), o.optString("future", "mid"),
+        o.optString("due", ""), o.optInt("minutes", 0), o.optString("step", ""), o.optString("ifThen", ""),
+        o.optString("link", ""), o.optBoolean("done", false), o.optLong("snoozeUntil", 0L)
+    )
+
+    fun all(c: Context): MutableList<Todo> {
+        val arr = JSONArray(p(c).getString("list", "[]"))
+        val out = ArrayList<Todo>()
+        for (i in 0 until arr.length()) out.add(fromJson(arr.getJSONObject(i)))
+        return out
+    }
+
+    private fun saveAll(c: Context, list: List<Todo>) {
+        val arr = JSONArray()
+        for (t in list) arr.put(toJson(t))
+        p(c).edit().putString("list", arr.toString()).apply()
+    }
+
+    fun get(c: Context, id: Long): Todo? = all(c).firstOrNull { it.id == id }
+
+    fun upsert(c: Context, t: Todo) {
+        val list = all(c)
+        val i = list.indexOfFirst { it.id == t.id }
+        if (i >= 0) list[i] = t else list.add(t)
+        saveAll(c, list)
+    }
+
+    fun delete(c: Context, id: Long) = saveAll(c, all(c).filter { it.id != id })
+
+    fun clearDone(c: Context) = saveAll(c, all(c).filter { !it.done })
+
+    // 終わった：やりたいことを出すタイミングの計算にも使う
+    fun complete(c: Context, id: Long) {
+        val list = all(c)
+        val t = list.firstOrNull { it.id == id } ?: return
+        t.done = true
+        saveAll(c, list)
+        val since = if (t.kind == "want") 0 else p(c).getInt("sinceWant", 0) + 1
+        p(c).edit().putInt("sinceWant", since).apply()
+    }
+
+    // あとで：1時間は出さない
+    fun snooze(c: Context, id: Long) {
+        val list = all(c)
+        val t = list.firstOrNull { it.id == id } ?: return
+        t.snoozeUntil = System.currentTimeMillis() + 60 * 60 * 1000L
+        saveAll(c, list)
+    }
+
+    // ---- 順番の決め方 ----
+    // 将来役立つ度合い（高3・中2・低1）＋ 締め切りの近さ（今日まで4・明日3・3日以内2・1週間以内1）
+    fun daysLeft(due: String, now: Long): Int? {
+        if (due.isEmpty()) return null
+        return try {
+            val f = SimpleDateFormat("yyyy-MM-dd", Locale.JAPAN)
+            val d = f.parse(due) ?: return null
+            val today = f.parse(f.format(Date(now))) ?: return null
+            ((d.time - today.time) / 86_400_000L).toInt()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun score(t: Todo, now: Long): Int {
+        val f = when (t.future) { "high" -> 3; "low" -> 1; else -> 2 }
+        val d = daysLeft(t.due, now)
+        val u = when {
+            d == null -> 0
+            d <= 0 -> 4
+            d == 1 -> 3
+            d <= 3 -> 2
+            d <= 7 -> 1
+            else -> 0
+        }
+        return f + u
+    }
+
+    fun sorted(c: Context, now: Long): List<Todo> =
+        all(c).filter { !it.done }
+            .sortedWith(compareByDescending<Todo> { score(it, now) }.thenBy { if (it.due.isEmpty()) "9999" else it.due }.thenBy { it.id })
+
+    // 今やる1つ：基本はやるべきの1番。ただし「wantEvery回に1回」はやりたいことを出す
+    fun next(c: Context, now: Long): Todo? {
+        val open = sorted(c, now).filter { it.snoozeUntil < now }
+        val musts = open.filter { it.kind != "want" }
+        val wants = open.filter { it.kind == "want" }
+        val since = p(c).getInt("sinceWant", 0)
+        if (wants.isNotEmpty() && (musts.isEmpty() || since >= wantEvery(c) - 1)) return wants[0]
+        return musts.firstOrNull() ?: wants.firstOrNull()
+    }
+
+    // ---- まさが直した例（AIの判断を合わせるため、最新10件）----
+    fun corrections(c: Context): JSONArray = JSONArray(p(c).getString("corrections", "[]"))
+
+    fun addCorrection(c: Context, text: String, kind: String, future: String) {
+        val old = corrections(c)
+        val out = JSONArray()
+        val start = if (old.length() >= 10) old.length() - 9 else 0
+        for (i in start until old.length()) out.put(old.getJSONObject(i))
+        val o = JSONObject()
+        o.put("text", text); o.put("kind", kind); o.put("future", future)
+        out.put(o)
+        p(c).edit().putString("corrections", out.toString()).apply()
+    }
+
+    // ---- 設定 ----
+    fun apiKey(c: Context): String = p(c).getString("apiKey", "") ?: ""
+    fun setApiKey(c: Context, v: String) { p(c).edit().putString("apiKey", v.trim()).apply() }
+    fun model(c: Context): String = p(c).getString("model", "") ?: ""
+    fun setModel(c: Context, v: String) { p(c).edit().putString("model", v.trim()).apply() }
+    fun wantEvery(c: Context): Int = p(c).getInt("wantEvery", 3)
+    fun setWantEvery(c: Context, v: Int) { p(c).edit().putInt("wantEvery", v).apply() }
+    fun manaba(c: Context): String = p(c).getString("manaba", DEFAULT_MANABA) ?: DEFAULT_MANABA
+    fun setManaba(c: Context, v: String) { p(c).edit().putString("manaba", v.trim()).apply() }
+}

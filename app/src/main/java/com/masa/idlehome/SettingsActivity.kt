@@ -7,6 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
+import android.widget.EditText
+import android.widget.Toast
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import java.util.Locale
@@ -83,12 +86,47 @@ class SettingsActivity : Activity() {
                 .show()
         }, Ui.mw(this, 4))
 
+        // ---- todo ----
+        root.addView(Ui.text(this, "todo：AIの設定（GoogleのGemini API）", 14f, Ui.SUB), Ui.mw(this, 20))
+        val keyEt = EditText(this)
+        keyEt.hint = if (Todos.apiKey(this).isEmpty()) "APIキーを貼り付ける" else "設定済み（変えるときだけ貼り付ける）"
+        keyEt.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        keyEt.setTextColor(Ui.TEXT); keyEt.setHintTextColor(Ui.SUB)
+        root.addView(keyEt, Ui.mw(this, 4))
+        root.addView(Ui.button(this, "APIキーを保存") {
+            val k = keyEt.text.toString().trim()
+            if (k.isNotEmpty()) { Todos.setApiKey(this, k); Toast.makeText(this, "保存したよ", Toast.LENGTH_SHORT).show(); build() }
+        }, Ui.mw(this, 4))
+        root.addView(Ui.text(this, "todoの内容はGoogleに送られ、無料枠では製品改善に使われることがあります", 12f, Ui.SUB), Ui.mw(this, 4))
+        val modelEt = EditText(this)
+        modelEt.hint = "モデル名（空なら自動）"
+        modelEt.setText(Todos.model(this))
+        modelEt.setTextColor(Ui.TEXT); modelEt.setHintTextColor(Ui.SUB)
+        root.addView(modelEt, Ui.mw(this, 8))
+        root.addView(Ui.button(this, "モデル名を保存") { Todos.setModel(this, modelEt.text.toString()); build() }, Ui.mw(this, 4))
+
+        root.addView(Ui.text(this, "todo：やりたいことを出す割合", 14f, Ui.SUB), Ui.mw(this, 20))
+        val every = Todos.wantEvery(this)
+        val er = LinearLayout(this)
+        for (n in listOf(2, 3, 4, 5)) {
+            er.addView(Ui.button(this, (if (n == every) "● " else "") + "${n}回に1回") { Todos.setWantEvery(this, n); build() },
+                LinearLayout.LayoutParams(0, Ui.WC, 1f))
+        }
+        root.addView(er, Ui.mw(this, 4))
+
+        root.addView(Ui.text(this, "todo：manabaのアドレス", 14f, Ui.SUB), Ui.mw(this, 20))
+        val manabaEt = EditText(this)
+        manabaEt.setText(Todos.manaba(this))
+        manabaEt.setTextColor(Ui.TEXT)
+        root.addView(manabaEt, Ui.mw(this, 4))
+        root.addView(Ui.button(this, "manabaのアドレスを保存") { Todos.setManaba(this, manabaEt.text.toString()); build() }, Ui.mw(this, 4))
+
         root.addView(Ui.text(this, "そのほか", 14f, Ui.SUB), Ui.mw(this, 20))
         root.addView(Ui.button(this, "電池の最適化から外す（記録が止まらないように）") {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }, Ui.mw(this, 4))
 
         root.addView(Ui.text(this, "「緊急で使う」を押した回数：" + Store.emergencyCount(this) + "回", 12f, Ui.SUB), Ui.mw(this, 20))
-        root.addView(Ui.text(this, "版 0.5（試作）", 12f, Ui.SUB), Ui.mw(this, 20))
+        root.addView(Ui.text(this, "版 0.6（試作）", 12f, Ui.SUB), Ui.mw(this, 20))
     }
 }
