@@ -76,9 +76,6 @@ class HomeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         WatchService.start(this)
-        // 普通モード中は、いつものホーム画面（Pixel Launcher など）を出す
-        if (!Store.pendingAsk(this) && Store.isNormal(this) &&
-            Store.remaining(this, System.currentTimeMillis()) > 0L && openNormalHome()) return
         refresh()
         if (Store.pendingAsk(this)) startActivity(Intent(this, AskActivity::class.java))
     }

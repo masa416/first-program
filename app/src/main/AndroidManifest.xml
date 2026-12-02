@@ -25,7 +25,7 @@
         android:label="ホーム（仮）"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
-        <!-- ホーム画面（ランチャー） -->
+        <!-- メモ帳の画面（ホームアプリにはしない。v0.7から） -->
         <activity
             android:name=".HomeActivity"
             android:clearTaskOnLaunch="true"
@@ -36,8 +36,6 @@
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
