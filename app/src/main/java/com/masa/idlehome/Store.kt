@@ -65,7 +65,7 @@ object Store {
     fun setPendingAsk(c: Context, v: Boolean) { p(c).edit().putBoolean("pendingAsk", v).apply() }
 
     // ---- 普通モード（何もしない時間の0.5倍だけ、普通にスマホを使える）----
-    const val RATE = 0.5          // 何もしない1分 → 普通に使える0.5分
+    const val RATE = 0.1          // 何もしない10分 → 普通に使える1分
     // 残り時間は秒で持つ。日をまたいだら0に戻す
     private fun ensureDay(c: Context, now: Long) {
         val today = dayKey(now)

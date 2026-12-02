@@ -56,7 +56,7 @@ class AskActivity : Activity() {
         }
         normalBtn.isEnabled = left > 0L
         root.addView(normalBtn, Ui.mw(this, 8))
-        root.addView(Ui.text(this, "何もしない時間の半分だけ、普通に使える時間が貯まる（毎日0に戻る）", 12f, Ui.SUB), Ui.mw(this, 4))
+        root.addView(Ui.text(this, "何もしない時間の10分の1だけ、普通に使える時間が貯まる（毎日0に戻る）", 12f, Ui.SUB), Ui.mw(this, 4))
 
         // 緊急のときだけの抜け道（電話・地図・連絡など）
         root.addView(Ui.button(this, "緊急で使う") {
