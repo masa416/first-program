@@ -147,9 +147,9 @@ object Todos {
     }
 
     // ---- すばやく追加：まず1行で保存し、APIキーがあればAIの下書きを裏で埋める ----
-    fun quickAdd(c: Context, text: String) {
+    fun quickAdd(c: Context, text: String, group: String = "") {
         val app = c.applicationContext
-        val t = Todo(id = System.currentTimeMillis(), text = text)
+        val t = Todo(id = System.currentTimeMillis(), text = text, group = group)
         upsert(app, t)
         WatchService.refreshNotification(app)
         if (apiKey(app).isEmpty()) return

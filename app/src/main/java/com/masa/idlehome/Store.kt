@@ -111,6 +111,10 @@ object Store {
 
     fun fmtSec(s: Long): String = if (s >= 60) "${s / 60}分${s % 60}秒" else "${s}秒"
 
+    // ---- 前回出した質問の番号（同じ質問が続かないように）----
+    fun lastQuestion(c: Context): Int = p(c).getInt("lastQuestion", -1)
+    fun setLastQuestion(c: Context, i: Int) { p(c).edit().putInt("lastQuestion", i).apply() }
+
     // ---- 「緊急で使う」を押した回数 ----
     fun emergencyCount(c: Context): Int = p(c).getInt("emergency", 0)
     fun addEmergency(c: Context) { p(c).edit().putInt("emergency", emergencyCount(c) + 1).apply() }
