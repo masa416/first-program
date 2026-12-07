@@ -68,7 +68,7 @@ class SettingsActivity : Activity() {
         root.addView(Ui.button(this, label) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }, Ui.mw(this, 4))
-        root.addView(Ui.button(this, "ホームアプリをこのアプリにする") {
+        root.addView(Ui.button(this, "ホームアプリを選ぶ（やめるときもここ）") {
             startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
         }, Ui.mw(this, 4))
         root.addView(Ui.text(this, "普通モード中のホーム画面", 14f, Ui.SUB), Ui.mw(this, 20))
@@ -127,6 +127,6 @@ class SettingsActivity : Activity() {
         }, Ui.mw(this, 4))
 
         root.addView(Ui.text(this, "「緊急で使う」を押した回数：" + Store.emergencyCount(this) + "回", 12f, Ui.SUB), Ui.mw(this, 20))
-        root.addView(Ui.text(this, "版 0.7（試作）", 12f, Ui.SUB), Ui.mw(this, 20))
+        root.addView(Ui.text(this, "版 0.8（試作）", 12f, Ui.SUB), Ui.mw(this, 20))
     }
 }

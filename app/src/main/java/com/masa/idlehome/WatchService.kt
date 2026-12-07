@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -30,7 +31,7 @@ class WatchService : Service() {
                     handler.removeCallbacks(timeUp)
                     if (Store.screenOffAt(ctx) == 0L) Store.setScreenOffAt(ctx, now)
                 }
-                Intent.ACTION_USER_PRESENT -> onOpened(ctx)
+                Intent.ACTION_USER_PRESENT -> { refreshNotification(ctx); onOpened(ctx) }
                 Intent.ACTION_SCREEN_ON -> {
                     // 画面ロックを使っていない場合は、画面がついた時点で「開いた」とみなす
                     val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
@@ -87,15 +88,7 @@ class WatchService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH, "記録中の表示", NotificationManager.IMPORTANCE_MIN))
-        val pi = PendingIntent.getActivity(this, 0, Intent(this, HomeActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(this, CH)
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
-            .setContentTitle("何もしない時間を記録中")
-            .setContentIntent(pi)
-            .setOngoing(true)
-            .build()
+        val n = buildNotification(this)
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -127,7 +120,49 @@ class WatchService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        const val CH = "watch"
+        const val CH = "todo"   // 今やることを出すので、見える重要度（音なし）にする
+
+        // 通知：今やることを出す。押すとホーム、「最初の一歩」でリンクを開く
+        fun buildNotification(c: Context): Notification {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CH, "今やること", NotificationManager.IMPORTANCE_LOW))
+            val home = PendingIntent.getActivity(c, 0, Intent(c, HomeActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val t = Todos.next(c, System.currentTimeMillis())
+            val b = Notification.Builder(c, CH)
+                .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+                .setContentIntent(home)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+            if (t == null) {
+                b.setContentTitle("今やること：なし")
+                b.setContentText("ホーム画面の「＋ todo」で書けるよ")
+            } else {
+                b.setContentTitle("今やること：" + t.text)
+                val step = if (t.step.isNotEmpty()) "最初の一歩：" + t.step else "最初の一歩を決めよう"
+                b.setContentText(step)
+                b.setStyle(Notification.BigTextStyle().bigText(
+                    step + (if (t.ifThen.isNotEmpty()) "\nもし " + t.ifThen else "")))
+                if (t.link.isNotEmpty()) {
+                    try {
+                        val open = PendingIntent.getActivity(c, 1,
+                            Intent(Intent.ACTION_VIEW, Uri.parse(t.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                        b.addAction(Notification.Action.Builder(null, "▶ 最初の一歩", open).build())
+                    } catch (e: Exception) {
+                    }
+                }
+            }
+            return b.build()
+        }
+
+        // todoが変わったら通知を書きかえる
+        fun refreshNotification(c: Context) {
+            try {
+                c.getSystemService(NotificationManager::class.java).notify(1, buildNotification(c))
+            } catch (e: Exception) {
+            }
+        }
         fun start(c: Context) {
             try {
                 c.startForegroundService(Intent(c, WatchService::class.java))

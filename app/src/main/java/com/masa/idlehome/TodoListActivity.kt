@@ -60,6 +60,7 @@ class TodoListActivity : Activity() {
             }
             root.addView(card, Ui.mw(this, 8))
         }
+        WatchService.refreshNotification(this)
         root.addView(Ui.button(this, "終わったtodoを片付ける") { Todos.clearDone(this); build() }, Ui.mw(this, 16))
     }
 }

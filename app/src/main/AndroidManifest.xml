@@ -25,7 +25,7 @@
         android:label="ホーム（仮）"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
-        <!-- メモ帳の画面（ホームアプリにはしない。v0.7から） -->
+        <!-- ホーム画面（v0.8でホームアプリに戻す。Pixel Launcherへの切り替えはしない） -->
         <activity
             android:name=".HomeActivity"
             android:clearTaskOnLaunch="true"
@@ -36,6 +36,8 @@
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>

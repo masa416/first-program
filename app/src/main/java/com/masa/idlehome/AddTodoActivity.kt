@@ -192,6 +192,7 @@ class AddTodoActivity : Activity() {
         Todos.upsert(this, t)
         // AIの判断をまさが直したら、次からの参考にする
         if (aiKind.isNotEmpty() && (aiKind != kind || aiFuture != future)) Todos.addCorrection(this, text, kind, future)
+        WatchService.refreshNotification(this)
         toast("保存したよ")
         finish()
     }
