@@ -13,13 +13,29 @@ import android.widget.Toast
 // スマホを開くたびに出る「今なに考えてた？」の画面
 // 記録を書くまで、他のアプリには行けない（電話中と「緊急」は例外）
 class AskActivity : Activity() {
+    private var purposeEt: EditText? = null
+
+    private fun withPurpose(t: String): String {
+        val p = purposeEt?.text?.toString()?.trim() ?: ""
+        return if (p.isEmpty()) t else "やること：$p\n$t"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val idle = Store.lastIdle(this)
 
         val root = Ui.vbox(this, 24)
         root.setBackgroundColor(Ui.BG)
-        root.addView(Ui.text(this, "今なに考えてた？", 28f, Ui.TEXT, true))
+        // 何をやるか（任意）
+        root.addView(Ui.text(this, "何をやる？（書かなくてもいい）", 18f, Ui.TEXT, true))
+        val purpose = EditText(this)
+        purpose.hint = "例：LINEを返す、課題を確認する"
+        purpose.setTextColor(Ui.TEXT)
+        purpose.setHintTextColor(Ui.SUB)
+        root.addView(purpose, Ui.mw(this, 4))
+        purposeEt = purpose
+
+        root.addView(Ui.text(this, "今なに考えてた？", 28f, Ui.TEXT, true), Ui.mw(this, 20))
         val sub = if (idle > 0) "何もしない時間：" + Ui.fmtMin(idle) else ""
         root.addView(Ui.text(this, sub, 14f, Ui.SUB), Ui.mw(this, 8))
         root.addView(Ui.text(this, "書くまで他のアプリは開けないよ", 13f, Ui.SUB), Ui.mw(this, 4))
@@ -36,7 +52,7 @@ class AskActivity : Activity() {
             if (t.isEmpty()) {
                 Toast.makeText(this, "一言だけ書いてね", Toast.LENGTH_SHORT).show()
             } else {
-                Store.addMemo(this, t, idle)
+                Store.addMemo(this, withPurpose(t), idle)
                 Store.setPendingAsk(this, false)
                 finish()
             }
@@ -48,6 +64,8 @@ class AskActivity : Activity() {
         val normalLabel = if (left > 0L) "普通モードで使う（残り " + Store.fmtSec(left) + "）" else "普通モードで使う（貯まっていない）"
         val normalBtn = Ui.button(this, normalLabel) {
             if (Store.remaining(this, System.currentTimeMillis()) > 0L) {
+                val pText = purposeEt?.text?.toString()?.trim() ?: ""
+                if (pText.isNotEmpty()) Store.addMemo(this, "やること：$pText", idle)
                 Store.startNormal(this, System.currentTimeMillis())
                 Store.setPendingAsk(this, false)
                 WatchService.start(this)

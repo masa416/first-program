@@ -11,8 +11,8 @@ android {
         applicationId = "com.masa.idlehome"
         minSdk = 28
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
     }
 
     // 毎回同じ鍵で署名して、上書きインストールできるようにする（試作用の鍵）

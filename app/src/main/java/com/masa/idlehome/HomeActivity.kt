@@ -8,6 +8,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.GridView
+import android.widget.ImageView
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -23,6 +29,8 @@ class HomeActivity : Activity() {
     private lateinit var list: LinearLayout
     private lateinit var input: EditText
     private lateinit var todoCard: LinearLayout
+    private val memoViews = ArrayList<View>()   // 普通モード中は隠す
+    private lateinit var grid: GridView           // 普通モード中に出すアプリ一覧
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,8 +44,11 @@ class HomeActivity : Activity() {
         todoCard = Ui.vbox(this, 12)
         todoCard.setBackgroundColor(Ui.CARD)
         root.addView(todoCard, Ui.mw(this, 8))
+        memoViews.add(todoCard)
 
-        root.addView(Ui.text(this, "メモ", 22f, Ui.TEXT, true), Ui.mw(this, 12))
+        val memoTitle = Ui.text(this, "メモ", 22f, Ui.TEXT, true)
+        root.addView(memoTitle, Ui.mw(this, 12))
+        memoViews.add(memoTitle)
 
         input = EditText(this)
         input.hint = "思いついたことを書く"
@@ -45,7 +56,10 @@ class HomeActivity : Activity() {
         input.setHintTextColor(Ui.SUB)
         input.minLines = 2
         root.addView(input, Ui.mw(this, 8))
-        root.addView(Ui.button(this, "残す") { save() }, Ui.mw(this, 4))
+        val saveBtn = Ui.button(this, "残す") { save() }
+        root.addView(saveBtn, Ui.mw(this, 4))
+        memoViews.add(input)
+        memoViews.add(saveBtn)
 
         list = LinearLayout(this)
         list.orientation = LinearLayout.VERTICAL
@@ -54,6 +68,16 @@ class HomeActivity : Activity() {
         val slp = LinearLayout.LayoutParams(Ui.MP, 0, 1f)
         slp.topMargin = Ui.dp(this, 12)
         root.addView(scroll, slp)
+        memoViews.add(scroll)
+
+        // 普通モード中のアプリ一覧（アイコンを並べる）
+        grid = GridView(this)
+        grid.numColumns = 4
+        grid.verticalSpacing = Ui.dp(this, 12)
+        grid.visibility = View.GONE
+        val glp = LinearLayout.LayoutParams(Ui.MP, 0, 1f)
+        glp.topMargin = Ui.dp(this, 12)
+        root.addView(grid, glp)
 
         // アプリは1段階奥に置く（すぐには開けない）
         val bar = LinearLayout(this)
@@ -63,6 +87,7 @@ class HomeActivity : Activity() {
         bar.addView(Ui.button(this, "設定") { startActivity(Intent(this, SettingsActivity::class.java)) },
             LinearLayout.LayoutParams(0, Ui.WC, 1f))
         root.addView(bar, Ui.mw(this, 8))
+        memoViews.add(bar)
 
         setContentView(root)
 
@@ -77,7 +102,53 @@ class HomeActivity : Activity() {
         super.onResume()
         WatchService.start(this)
         refresh()
+        applyMode()
         if (Store.pendingAsk(this)) startActivity(Intent(this, AskActivity::class.java))
+    }
+
+    // 普通モード中はアプリ一覧、それ以外はメモとtodo
+    private var gridLoaded = false
+    private fun applyMode() {
+        val normal = !Store.pendingAsk(this) && Store.isNormal(this) &&
+            Store.remaining(this, System.currentTimeMillis()) > 0L
+        for (v in memoViews) v.visibility = if (normal) View.GONE else View.VISIBLE
+        grid.visibility = if (normal) View.VISIBLE else View.GONE
+        if (normal && !gridLoaded) { loadGrid(); gridLoaded = true }
+    }
+
+    private fun loadGrid() {
+        val pm = packageManager
+        val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = pm.queryIntentActivities(q, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .sortedBy { it.loadLabel(pm).toString() }
+        grid.adapter = object : BaseAdapter() {
+            override fun getCount() = apps.size
+            override fun getItem(position: Int): Any = apps[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                val r = apps[position]
+                val box = LinearLayout(this@HomeActivity)
+                box.orientation = LinearLayout.VERTICAL
+                box.gravity = Gravity.CENTER_HORIZONTAL
+                val icon = ImageView(this@HomeActivity)
+                icon.setImageDrawable(r.loadIcon(pm))
+                val size = Ui.dp(this@HomeActivity, 48)
+                box.addView(icon, LinearLayout.LayoutParams(size, size))
+                val label = Ui.text(this@HomeActivity, r.loadLabel(pm).toString(), 11f)
+                label.gravity = Gravity.CENTER
+                label.maxLines = 1
+                box.addView(label, LinearLayout.LayoutParams(Ui.MP, Ui.WC))
+                return box
+            }
+        }
+        grid.setOnItemClickListener { _, _, pos, _ ->
+            val ai = apps[pos].activityInfo
+            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setClassName(ai.packageName, ai.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            try { startActivity(i) } catch (e: Exception) { }
+        }
     }
 
     @Deprecated("ホーム画面なので戻るボタンでは何もしない")
