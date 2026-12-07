@@ -146,6 +146,38 @@ object Todos {
         p(c).edit().putString("corrections", out.toString()).apply()
     }
 
+    // ---- すばやく追加：まず1行で保存し、APIキーがあればAIの下書きを裏で埋める ----
+    fun quickAdd(c: Context, text: String) {
+        val app = c.applicationContext
+        val t = Todo(id = System.currentTimeMillis(), text = text)
+        upsert(app, t)
+        WatchService.refreshNotification(app)
+        if (apiKey(app).isEmpty()) return
+        Thread {
+            try {
+                val j = Gemini.draft(app, text)
+                val cur = get(app, t.id) ?: return@Thread
+                applyDraft(app, cur, j)
+                upsert(app, cur)
+                WatchService.refreshNotification(app)
+            } catch (e: Exception) {
+                // 失敗しても1行のtodoは残る。一覧から直せる
+            }
+        }.start()
+    }
+
+    fun applyDraft(c: Context, t: Todo, j: JSONObject) {
+        t.kind = if (j.optString("kind") == "want") "want" else "must"
+        val f = j.optString("future")
+        t.future = if (f == "high" || f == "low") f else "mid"
+        val d = j.optString("due", "")
+        t.due = if (Regex("\\d{4}-\\d{2}-\\d{2}").matches(d)) d else ""
+        val m = j.optInt("minutes", 0)
+        if (m > 0) t.minutes = m
+        t.step = j.optString("step", "")
+        if (j.optBoolean("school", false) && t.link.isEmpty()) t.link = manaba(c)
+    }
+
     // ---- グループ（登録したもの＋todoで使われているもの）----
     fun groups(c: Context): List<String> {
         val arr = JSONArray(p(c).getString("groups", "[]"))

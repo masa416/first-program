@@ -15,9 +15,12 @@ import android.widget.Toast
 class AskActivity : Activity() {
     private var purposeEt: EditText? = null
 
-    private fun withPurpose(t: String): String {
+    private fun addTodoIfAny() {
         val p = purposeEt?.text?.toString()?.trim() ?: ""
-        return if (p.isEmpty()) t else "やること：$p\n$t"
+        if (p.isNotEmpty()) {
+            Todos.quickAdd(this, p)
+            purposeEt?.setText("")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,10 +29,10 @@ class AskActivity : Activity() {
 
         val root = Ui.vbox(this, 24)
         root.setBackgroundColor(Ui.BG)
-        // 何をやるか（任意）
-        root.addView(Ui.text(this, "何をやる？（書かなくてもいい）", 18f, Ui.TEXT, true))
+        // todoを追加（任意）。書いたらtodoに入り、AIが裏で下書きする
+        root.addView(Ui.text(this, "todoを追加（書かなくてもいい）", 18f, Ui.TEXT, true))
         val purpose = EditText(this)
-        purpose.hint = "例：LINEを返す、課題を確認する"
+        purpose.hint = "例：材料力学のレポート 金曜まで"
         purpose.setTextColor(Ui.TEXT)
         purpose.setHintTextColor(Ui.SUB)
         root.addView(purpose, Ui.mw(this, 4))
@@ -52,7 +55,8 @@ class AskActivity : Activity() {
             if (t.isEmpty()) {
                 Toast.makeText(this, "一言だけ書いてね", Toast.LENGTH_SHORT).show()
             } else {
-                Store.addMemo(this, withPurpose(t), idle)
+                addTodoIfAny()
+                Store.addMemo(this, t, idle)
                 Store.setPendingAsk(this, false)
                 finish()
             }
@@ -64,8 +68,7 @@ class AskActivity : Activity() {
         val normalLabel = if (left > 0L) "普通モードで使う（残り " + Store.fmtSec(left) + "）" else "普通モードで使う（貯まっていない）"
         val normalBtn = Ui.button(this, normalLabel) {
             if (Store.remaining(this, System.currentTimeMillis()) > 0L) {
-                val pText = purposeEt?.text?.toString()?.trim() ?: ""
-                if (pText.isNotEmpty()) Store.addMemo(this, "やること：$pText", idle)
+                addTodoIfAny()
                 Store.startNormal(this, System.currentTimeMillis())
                 Store.setPendingAsk(this, false)
                 WatchService.start(this)
