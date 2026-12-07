@@ -22,7 +22,8 @@ data class Todo(
     var ifThen: String = "",
     var link: String = "",
     var done: Boolean = false,
-    var snoozeUntil: Long = 0L
+    var snoozeUntil: Long = 0L,
+    var group: String = ""          // グループ（なければ ""）
 )
 
 object Todos {
@@ -34,14 +35,15 @@ object Todos {
         val o = JSONObject()
         o.put("id", t.id); o.put("text", t.text); o.put("kind", t.kind); o.put("future", t.future)
         o.put("due", t.due); o.put("minutes", t.minutes); o.put("step", t.step); o.put("ifThen", t.ifThen)
-        o.put("link", t.link); o.put("done", t.done); o.put("snoozeUntil", t.snoozeUntil)
+        o.put("link", t.link); o.put("done", t.done); o.put("snoozeUntil", t.snoozeUntil); o.put("group", t.group)
         return o
     }
 
     private fun fromJson(o: JSONObject): Todo = Todo(
         o.getLong("id"), o.optString("text", ""), o.optString("kind", "must"), o.optString("future", "mid"),
         o.optString("due", ""), o.optInt("minutes", 0), o.optString("step", ""), o.optString("ifThen", ""),
-        o.optString("link", ""), o.optBoolean("done", false), o.optLong("snoozeUntil", 0L)
+        o.optString("link", ""), o.optBoolean("done", false), o.optLong("snoozeUntil", 0L),
+        o.optString("group", "")
     )
 
     fun all(c: Context): MutableList<Todo> {
@@ -142,6 +144,35 @@ object Todos {
         o.put("text", text); o.put("kind", kind); o.put("future", future)
         out.put(o)
         p(c).edit().putString("corrections", out.toString()).apply()
+    }
+
+    // ---- グループ（登録したもの＋todoで使われているもの）----
+    fun groups(c: Context): List<String> {
+        val arr = JSONArray(p(c).getString("groups", "[]"))
+        val out = LinkedHashSet<String>()
+        for (i in 0 until arr.length()) out.add(arr.getString(i))
+        for (t in all(c)) if (t.group.isNotEmpty()) out.add(t.group)
+        return out.toList()
+    }
+
+    fun addGroup(c: Context, name: String) {
+        val n = name.trim()
+        if (n.isEmpty()) return
+        val arr = JSONArray(p(c).getString("groups", "[]"))
+        for (i in 0 until arr.length()) if (arr.getString(i) == n) return
+        arr.put(n)
+        p(c).edit().putString("groups", arr.toString()).apply()
+    }
+
+    // グループを消す（中のtodoは「グループなし」になる）
+    fun deleteGroup(c: Context, name: String) {
+        val arr = JSONArray(p(c).getString("groups", "[]"))
+        val out = JSONArray()
+        for (i in 0 until arr.length()) if (arr.getString(i) != name) out.put(arr.getString(i))
+        p(c).edit().putString("groups", out.toString()).apply()
+        val list = all(c)
+        for (t in list) if (t.group == name) t.group = ""
+        saveAll(c, list)
     }
 
     // ---- 設定 ----

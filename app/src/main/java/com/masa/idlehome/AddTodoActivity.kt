@@ -7,6 +7,7 @@ import android.text.InputType
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
@@ -23,6 +24,8 @@ class AddTodoActivity : Activity() {
     private var kind = "must"
     private var future = "mid"
     private var due = ""
+    private var group = ""
+    private lateinit var groupRow: LinearLayout
 
     private lateinit var input: EditText
     private lateinit var aiBtn: Button
@@ -57,6 +60,24 @@ class AddTodoActivity : Activity() {
         // ---- 確認画面 ----
         form = LinearLayout(this)
         form.orientation = LinearLayout.VERTICAL
+        form.addView(label("グループ"))
+        val gScroll = HorizontalScrollView(this)
+        groupRow = LinearLayout(this)
+        gScroll.addView(groupRow)
+        form.addView(gScroll)
+        val newRow = LinearLayout(this)
+        val newEt = edit("新しいグループの名前")
+        newRow.addView(newEt, LinearLayout.LayoutParams(0, Ui.WC, 2f))
+        newRow.addView(Ui.button(this, "作る") {
+            val n = newEt.text.toString().trim()
+            if (n.isNotEmpty()) {
+                Todos.addGroup(this, n)
+                group = n
+                newEt.setText("")
+                renderRows()
+            }
+        }, LinearLayout.LayoutParams(0, Ui.WC, 1f))
+        form.addView(newRow)
         form.addView(label("種類"))
         kindRow = LinearLayout(this); form.addView(kindRow)
         form.addView(label("将来の自分に役立つか"))
@@ -87,7 +108,7 @@ class AddTodoActivity : Activity() {
         val e = editing
         if (e != null) {
             input.setText(e.text)
-            kind = e.kind; future = e.future; due = e.due
+            kind = e.kind; future = e.future; due = e.due; group = e.group
             if (e.minutes > 0) minutesEt.setText(e.minutes.toString())
             stepEt.setText(e.step); ifEt.setText(e.ifThen); linkEt.setText(e.link)
             form.visibility = View.VISIBLE
@@ -122,6 +143,12 @@ class AddTodoActivity : Activity() {
     private fun renderRows() {
         choice(kindRow, listOf(Pair("must", "やるべき"), Pair("want", "やりたい")), kind) { kind = it; renderRows() }
         choice(futureRow, listOf(Pair("high", "高"), Pair("mid", "中"), Pair("low", "低")), future) { future = it; renderRows() }
+        groupRow.removeAllViews()
+        val gs = listOf("") + Todos.groups(this)
+        for (g in gs) {
+            val name = if (g.isEmpty()) "なし" else g
+            groupRow.addView(Ui.button(this, (if (g == group) "● " else "") + name) { group = g; renderRows() })
+        }
         dueBtn.text = if (due.isEmpty()) "カレンダーから選ぶ（今：なし）" else "締め切り：$due"
     }
 
@@ -183,6 +210,7 @@ class AddTodoActivity : Activity() {
         val t = editing ?: Todo(id = System.currentTimeMillis(), text = text)
         t.text = text
         t.kind = kind
+        t.group = group
         t.future = future
         t.due = due
         t.minutes = minutesEt.text.toString().toIntOrNull() ?: 0

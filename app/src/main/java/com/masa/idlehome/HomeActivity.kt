@@ -179,7 +179,8 @@ class HomeActivity : Activity() {
                 d == 0 -> "・今日まで"
                 else -> "・あと${d}日"
             }
-            todoCard.addView(Ui.text(this, "今やること（$kind$dueText）", 12f, Ui.SUB))
+            val grp = if (t.group.isNotEmpty()) "・" + t.group else ""
+            todoCard.addView(Ui.text(this, "今やること（$kind$grp$dueText）", 12f, Ui.SUB))
             todoCard.addView(Ui.text(this, t.text, 16f))
             if (t.ifThen.isNotEmpty()) todoCard.addView(Ui.text(this, "もし " + t.ifThen, 13f, Ui.SUB), Ui.mw(this, 6))
             val stepLabel = if (t.step.isNotEmpty()) "▶ 最初の一歩：" + t.step else "▶ 始める"
